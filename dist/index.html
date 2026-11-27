@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ky">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Адистиги боюнча ментор издеңиз же жеке резюмеңизди түзүңүз.">
+  <title>МенторПортал</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" type="module"></script>
+</head>
+<body>
+  <header class="top"><nav class="wrap nav" aria-label="Негизги меню">
+    <a class="brand" href="#catalog">МенторПортал</a>
+    <a class="nav-link" href="#catalog">Менторлор</a>
+    <a class="nav-link bookings-link" href="#bookings">Жолугушуулар</a>
+    <a class="nav-link" href="#favorites">Сакталган менторлор</a>
+    <a class="button" href="#edit">Профиль түзүү</a>
+    <label class="locale-picker"><span class="sr">Интерфейс тили</span>
+      <select id="site-language">
+        <option value="ky" lang="ky">Кыргызча</option>
+        <option value="ru" lang="ru">Русский</option>
+        <option value="en" lang="en">English</option>
+      </select>
+    </label>
+  </nav></header>
+  <main class="wrap" id="main">
+    <section id="catalog">
+      <div class="hero" id="hero">
+        <img class="hero-photo" src="hero-mentor.jpg" alt="" fetchpriority="high">
+        <div class="hero-copy">
+          <h1>Менторду табыңыз</h1>
+          <form id="search" role="search" class="search">
+            <label for="query" class="sr">Адистик же аты-жөнү</label>
+            <input id="query" type="search" placeholder="Адистик боюнча издөө">
+            <button>Издөө</button>
+          </form>
+        </div>
+      </div>
+      <div class="directory">
+        <h2 id="directory-title">Менторлор</h2>
+        <p id="profile-link-status" role="status" hidden></p>
+        <div class="filters" id="filters">
+          <label><select id="specialty" aria-label="Адистик"><option value="">Адистик</option></select></label>
+          <label><select id="language" aria-label="Тил"><option value="">Тил</option><option value="ky">Кыргызча</option><option value="ru">Орусча</option><option value="en">Англисче</option></select></label>
+          <label><select id="format" aria-label="Формат"><option value="">Формат</option><option value="online">Онлайн</option><option value="offline">Офлайн</option></select></label>
+          <label><select id="price" aria-label="Баасы"><option value="">Баасы</option><option value="free">Акысыз</option><option value="paid">Акы төлөнөт</option></select></label>
+        </div>
+        <div id="cards" class="cards"></div>
+        <p id="empty" role="status" hidden>Издөөңүзгө ылайыктуу ментор табылган жок.</p>
+        <p id="catalog-status" role="status"></p>
+      </div>
+    </section>
+    <section id="editor" class="inner" hidden>
+      <a href="#catalog" class="back">Менторлорго кайтуу</a>
+      <h1>Ментордун резюмеси</h1>
+      <a id="manage-profile" class="back" hidden>Менин профилим</a>
+      <form id="resume" class="panel fields" novalidate>
+        <label>Аты-жөнү<input name="name" required maxlength="80" autocomplete="name"></label>
+        <label>Адистиги<input name="role" required maxlength="80" placeholder="Мисалы, UX/UI дизайн"></label>
+        <label>Тажрыйба, жыл<input name="years" type="number" min="0" max="80" step="1" required></label>
+        <label>Байланыш үчүн электрондук почта<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+        <label class="full">Өзүңүз жөнүндө<textarea name="bio" required maxlength="800" rows="4" placeholder="Кимге жана кандай жардам бере аласыз?"></textarea></label>
+        <label class="full">Иш тажрыйбасы жана жетишкендиктери<textarea name="experience" maxlength="1200" rows="4"></textarea></label>
+        <label class="full">Сүрөттүн HTTPS шилтемеси<input name="photo" type="url" pattern="https://.*" maxlength="500" placeholder="https://"></label>
+        <fieldset class="full"><legend>Сүйлөшүү тили</legend><div class="checks">
+          <label><input type="checkbox" name="languageCode" value="ky"> Кыргызча</label>
+          <label><input type="checkbox" name="languageCode" value="ru"> Орусча</label>
+          <label><input type="checkbox" name="languageCode" value="en"> Англисче</label>
+        </div></fieldset>
+        <label>Формат<select name="format"><option value="">Тандаңыз</option><option value="online">Онлайн</option><option value="offline">Офлайн</option><option value="both">Онлайн жана офлайн</option></select></label>
+        <label>Баасы (сом/саат)<input name="price" type="number" min="0" max="9999999" placeholder="Акысыз болсо, 0 жазыңыз"></label>
+        <label>Telegram колдонуучу аты<input name="telegram" maxlength="80" placeholder="@атыңыз"></label>
+        <label>WhatsApp номери<input name="whatsapp" type="tel" maxlength="32" placeholder="+996…"></label>
+        <p class="full form-title">Портфолио</p>
+        <label>Биринчи долбоордун аталышы<input name="project1" maxlength="100"></label>
+        <label>Долбоордун HTTPS шилтемеси<input name="projectUrl1" type="url" maxlength="500"></label>
+        <label class="full">Долбоордун сүрөтүнүн HTTPS шилтемеси<input name="projectPhoto1" maxlength="500"></label>
+        <label class="full">Долбоордун сүрөтүн жүктөө<input name="file1" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label class="full">Долбоордогу ролуңуз жана жыйынтык<textarea name="projectSummary1" rows="2" maxlength="400"></textarea></label>
+        <label>Экинчи долбоордун аталышы<input name="project2" maxlength="100"></label>
+        <label>Долбоордун HTTPS шилтемеси<input name="projectUrl2" type="url" maxlength="500"></label>
+        <label class="full">Долбоордун сүрөтүнүн HTTPS шилтемеси<input name="projectPhoto2" maxlength="500"></label>
+        <label class="full">Долбоордун сүрөтүн жүктөө<input name="file2" type="file" accept="image/jpeg,image/png,image/webp"></label>
+        <label class="full">Долбоордогу ролуңуз жана жыйынтык<textarea name="projectSummary2" rows="2" maxlength="400"></textarea></label>
+        <label class="full" id="daily-times">Күн сайын жеткиликтүү убакыттар (Бишкек убактысы)<input name="times" maxlength="32" placeholder="14:00, 15:30"><small>Жолугушууга жазылууну ачуу үчүн убакыттарды үтүр менен бөлүп жазыңыз.</small></label>
+        <fieldset class="full"><legend>Жумалык график</legend>
+          <label><input type="checkbox" name="weeklyEnabled"> Ар бир күнгө өзүнчө график</label>
+          <div id="week-fields" class="week-fields" hidden>
+            <label>Дүйшөмбү<input name="day0" maxlength="32" placeholder="14:00, 15:30"></label>
+            <label>Шейшемби<input name="day1" maxlength="32"></label>
+            <label>Шаршемби<input name="day2" maxlength="32"></label>
+            <label>Бейшемби<input name="day3" maxlength="32"></label>
+            <label>Жума<input name="day4" maxlength="32"></label>
+            <label>Ишемби<input name="day5" maxlength="32"></label>
+            <label>Жекшемби<input name="day6" maxlength="32"></label>
+          </div>
+        </fieldset>
+        <div class="full"><button>Алдын ала көрүү</button></div>
+        <p class="full" id="resume-status" role="status"></p>
+      </form>
+    </section>
+    <section id="profile" class="inner" hidden>
+      <a href="#catalog" class="back">Менторлорго кайтуу</a>
+      <div class="profile-overview">
+        <article id="profile-content"></article>
+        <div id="profile-actions" class="actions"></div>
+        <p id="notice" role="status"></p>
+        <input id="share-url" readonly aria-label="Бөлүшүү шилтемеси" hidden>
+      </div>
+      <div id="profile-extra" class="profile-extra"></div>
+    </section>
+    <section id="bookings" class="inner" hidden>
+      <a href="#catalog" class="back">Менторлорго кайтуу</a>
+      <h1>Жолугушуулар</h1>
+      <section class="panel"><h2>Билдирүүлөр</h2><div id="notification-list" aria-live="polite"></div></section>
+      <div id="booking-list" class="booking-list"></div>
+      <p id="bookings-status" role="status"></p>
+    </section>
+  </main>
+  <footer class="wrap">МенторПортал</footer>
+</body>
+</html>
