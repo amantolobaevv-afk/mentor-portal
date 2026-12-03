@@ -1,0 +1,5 @@
+project_id = "mentor-portal"
+
+[functions.mentor-portal]
+verify_jwt = false
+entrypoint = "./functions/mentor-portal/index.ts"

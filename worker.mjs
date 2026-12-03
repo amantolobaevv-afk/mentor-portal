@@ -203,7 +203,7 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
       INSERT INTO bookings (id, mentor, visitor, name, email, slot)
       SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM profiles WHERE id = ? AND data = ? AND published = 1)
       AND NOT EXISTS (SELECT 1 FROM bookings WHERE visitor = ? AND slot = ?)
-      ON CONFLICT(mentor, slot) DO NOTHING
+      ON CONFLICT DO NOTHING
     `).bind(id, mentor, user, name, email, slot, mentor, row.data, user, slot).run();
     if (!result.meta.changes) {
       const existing = await db.prepare("SELECT id, slot FROM bookings WHERE mentor = ? AND visitor = ? AND slot = ?")
@@ -233,7 +233,7 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
   }
   if (path === "/api/reviews") {
     const review = typeof body.body === "string" ? body.body.trim() : "";
-    if (typeof body.booking !== "string" || !review || review.length > 600) {
+    if (typeof body.booking !== "string" || !uuid.test(body.booking) || !review || review.length > 600) {
       return fail("Пикириңизди жазыңыз.", 400);
     }
     const result = await db.prepare(`
@@ -249,6 +249,21 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (path.startsWith("/api/")) {
+      if (env.MENTOR_PORTAL_SUPABASE_URL && env.MENTOR_PORTAL_PROXY_SECRET) {
+        const headers = new Headers();
+        for (const field of ["content-type", "content-length", "origin", "oai-authenticated-user-id"]) {
+          const value = request.headers.get(field);
+          if (value) headers.set(field, value);
+        }
+        headers.set("x-mentor-portal-secret", env.MENTOR_PORTAL_PROXY_SECRET);
+        try {
+          return await fetch(env.MENTOR_PORTAL_SUPABASE_URL + path, {
+            method: request.method, headers, body: request.body, redirect: "error",
+          });
+        } catch {
+          return fail("Маалыматты жүктөө мүмкүн болгон жок. Кайра аракет кылыңыз.", 502);
+        }
+      }
       try { return await api(request, env, path); }
       catch (error) {
         console.error("MentorPortal API failed", error);
