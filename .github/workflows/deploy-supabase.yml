@@ -45,6 +45,13 @@ jobs:
         run: |
           cd supabase/functions/mentor-portal
           response=$(mktemp)
+          endpoint='https://api.supabase.com/v1/projects/homklkmwevbaaffltdxr/functions'
+          lookup=$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$endpoint/mentor-portal")
+          if [ "$lookup" != 200 ]; then
+            echo "::error::Supabase could not read mentor-portal (HTTP $lookup). Check that the token is scoped to Mentor-Portal and has Edge Functions read and write access."
+            exit 1
+          fi
           status=$(curl --silent --show-error --max-time 120 --output "$response" --write-out '%{http_code}' \
             --header "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
             --form 'metadata={"name":"mentor-portal","entrypoint_path":"index.ts","verify_jwt":false};type=application/json' \
