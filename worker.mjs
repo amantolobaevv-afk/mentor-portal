@@ -248,19 +248,31 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    const bookingMentor = path.match(/^\/enter\/booking\/([a-f0-9-]{36})$/)?.[1];
+    if (bookingMentor || path === "/enter/mentor" || path === "/enter/seeker") {
+      if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+      const destination = bookingMentor ? "/#mentor=" + bookingMentor + "&booking=1"
+        : path === "/enter/mentor" ? "/#mentor-home" : "/#catalog";
+      const location = request.headers.get("oai-authenticated-user-id")
+        ? destination
+        : "/signin-with-chatgpt?return_to=" + encodeURIComponent(path);
+      return new Response(null, { status: 302, headers: { ...noCache, Location: location } });
+    }
     if (path.startsWith("/api/")) {
       if (env.MENTOR_PORTAL_SUPABASE_URL && env.MENTOR_PORTAL_PROXY_SECRET) {
         const headers = new Headers();
-        for (const field of ["content-type", "content-length", "origin", "oai-authenticated-user-id"]) {
+        for (const field of ["content-type", "origin", "oai-authenticated-user-id"]) {
           const value = request.headers.get(field);
           if (value) headers.set(field, value);
         }
         headers.set("x-mentor-portal-secret", env.MENTOR_PORTAL_PROXY_SECRET);
         try {
-          return await fetch(env.MENTOR_PORTAL_SUPABASE_URL + path, {
-            method: request.method, headers, body: request.body, redirect: "error",
+          const endpoint = env.MENTOR_PORTAL_SUPABASE_URL.trim().replace(/\/+$/, "");
+          return await fetch(endpoint + path, {
+            method: request.method, headers, body: request.body, redirect: "manual",
           });
-        } catch {
+        } catch (error) {
+          console.error("MentorPortal Supabase connection failed", error.name, error.message);
           return fail("Маалыматты жүктөө мүмкүн болгон жок. Кайра аракет кылыңыз.", 502);
         }
       }

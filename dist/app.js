@@ -45,11 +45,13 @@ applyPageLabels(locale);
 const oldKey = "mentor-portal-profile-v1";
 let catalog = [];
 let favorites = new Set();
+const pendingFavorites = new Set();
 let catalogReady = false;
 let editorDirty = false;
 let draft;
 let legacy;
 let routeVersion = 0;
+let recentBooking;
 try { legacy = validate(JSON.parse(localStorage.getItem(oldKey))); } catch {}
 draft = legacy;
 
@@ -89,15 +91,19 @@ const mentorUrl = ({ id }) => "#mentor=" + id;
 const localDate = (instant = Date.now()) => new Date(instant + 21600000).toISOString().slice(0, 10);
 const dateTime = () => new Intl.DateTimeFormat(locales[locale], { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Bishkek" });
 
-async function api(path, data) {
+async function api(path, data, options = {}) {
   let response;
   try {
-    response = await fetch("/api/" + path, data === undefined ? {} : {
+    response = await fetch("/api/" + path, data === undefined ? options : {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
     });
   } catch { throw new Error(t("Туташуу үзүлдү. Кайра аракет кылыңыз.")); }
   const result = await response.json().catch(() => null);
-  if (!response.ok || !result) throw new Error(t(result?.message || "Маалыматты жүктөө мүмкүн болгон жок."));
+  if (!response.ok || !result) {
+    const error = new Error(t(result?.message || "Маалыматты жүктөө мүмкүн болгон жок."));
+    error.status = response.status;
+    throw error;
+  }
   return result;
 }
 
@@ -131,6 +137,9 @@ function renderCatalog() {
     const card = element("article", "", "card");
     const body = element("div", "", "card-body");
     body.append(element("h3", person.name), element("p", person.role, "role"), tag(person));
+    if (samples.some(({ id }) => id === person.id)) {
+      body.append(element("span", t("Үлгү профиль"), "tag sample-tag"));
+    }
     const detail = [languageText(person), t(formatLabels[person.format])].filter(Boolean).join(" · ");
     if (detail) body.append(element("p", detail, "card-meta"));
     if (priceText(person)) body.append(element("p", priceText(person), "card-price"));
@@ -167,8 +176,69 @@ function portfolio(person) {
   return section;
 }
 
+function mentoringHelp(person) {
+  const help = element("div", "", "mentoring-help");
+  help.append(
+    element("h3", t("Кайсы багытта жардам берет?")),
+    element("p", person.role),
+    element("h3", t("Кандай жардам берет?")),
+    element("p", person.bio, "profile-text"),
+  );
+  return help;
+}
+
+function pricingPanel(person) {
+  const section = element("section", "", "panel pricing-panel");
+  section.append(element("h2", t("Менторлук пландар")));
+  const choices = element("div", "", "plan-options");
+  choices.setAttribute("role", "group");
+  choices.setAttribute("aria-label", t("Менторлук пландар"));
+  const amount = element("p", "", "plan-price");
+  const detail = element("p", "", "plan-detail");
+  const estimate = element("div");
+  estimate.setAttribute("aria-live", "polite");
+  estimate.append(amount, detail);
+  const hourlyRate = person.price === "" || person.price == null ? null : Number(person.price);
+  const choicesList = [];
+  function selectPlan(index) {
+    for (const [i, choice] of choicesList.entries()) choice.setAttribute("aria-pressed", String(i === index));
+    const hours = [1, 2, 4][index];
+    amount.textContent = hourlyRate === null ? t("Баасы көрсөтүлө элек.") :
+      hourlyRate === 0 ? t("Акысыз") : number(hourlyRate * hours) + " " + t("сом");
+    detail.textContent = t("Айына {hours} саатка болжолдуу баа").replace("{hours}", number(hours));
+  }
+  for (const [index, name] of ["Lite", "Standard", "Pro"].entries()) {
+    const choice = button(name, () => selectPlan(index), "secondary");
+    choicesList.push(choice);
+    choices.append(choice);
+  }
+  selectPlan(0);
+  const actions = element("div", "", "actions plan-actions");
+  actions.append(button(t(person.mine ? "Календарды көрүү" : "Бир жолугушууга өтүү"), () => {
+    openProfileCalendar();
+  }, "secondary"));
+  section.append(choices, estimate, mentoringHelp(person),
+    element("p", t("Жолугушуулар календардан өзүнчө катталат."), "role"), actions);
+  return section;
+}
+
+function openProfileCalendar() {
+  const calendar = $("profile-booking").querySelector(".profile-calendar");
+  if (!calendar) return;
+  calendar.focus({ preventScroll: true });
+  calendar.scrollIntoView({ block: "start" });
+}
+
+function bookingSignIn(person, label) {
+  const action = link(t(label), "/enter/booking/" + person.id);
+  action.target = "_top";
+  return action;
+}
+
 function bookingPanel(person, taken, isSample, unavailable, movingId) {
   const box = element("section", "", "panel mint");
+  box.classList.add("profile-calendar");
+  box.tabIndex = -1;
   const ownerView = person.mine && !movingId;
   const canBook = !ownerView && !isSample;
   const heading = movingId ? "Убакытты жылдыруу" : ownerView ? "Жолугушуу календары" : "Жолугушууга жазылуу";
@@ -253,13 +323,17 @@ function bookingPanel(person, taken, isSample, unavailable, movingId) {
       const slot = { date: day.value, time: selected };
       if (movingId) {
         await api("bookings/move", { id: movingId, ...slot });
+        pendingBookingReads.clear();
         if (box.isConnected) renderBookings(routeVersion);
       } else {
-        await api("bookings", { mentor: person.id, ...slot, name: name.value, email: email.value });
+        const booking = await api("bookings", { mentor: person.id, ...slot, name: name.value, email: email.value });
+        pendingBookingReads.clear();
+        recentBooking = { id: booking.id, mentor: person.name, slot: booking.slot };
         location.hash = "bookings";
       }
     } catch (error) {
       status.textContent = error.message;
+      if (error.status === 401 && !movingId) status.append(" ", bookingSignIn(person, "Кирүү"));
       confirm.disabled = false;
     }
   });
@@ -279,22 +353,26 @@ function reviewsPanel(reviews) {
 }
 
 
-function renderProfile(person, preview, version) {
+function renderProfile(person, preview, version, resumeBooking) {
   const heading = element("div", "", "profile-head");
   const details = element("div");
   details.append(element("h1", person.name), element("p", person.role, "role"), tag(person));
   const metadata = [languageText(person), t(formatLabels[person.format]), priceText(person)].filter(Boolean);
   if (metadata.length) details.append(element("p", metadata.join(" · "), "card-meta"));
   heading.append(portrait(person), details);
-  $("profile-content").replaceChildren(heading, element("h2", t("Өзүм жөнүндө")), element("p", person.bio, "profile-text"));
+  $("profile-content").replaceChildren(heading);
+  if (preview) $("profile-content").append(mentoringHelp(person));
   const actions = $("profile-actions");
   const extra = $("profile-extra");
+  const booking = $("profile-booking");
   const status = $("notice");
   const urlField = $("share-url");
   actions.replaceChildren();
   extra.replaceChildren();
+  booking.replaceChildren();
   status.textContent = "";
   urlField.hidden = true;
+  if (!preview) booking.append(pricingPanel(person));
   extra.append(portfolio(person));
   if (preview) {
     const publish = button(t("Профилди жарыялоо"), async () => {
@@ -320,17 +398,27 @@ function renderProfile(person, preview, version) {
   if (person.id && !person.mine) {
     const favoriteLabel = () => t(favorites.has(person.id) ? "Сакталгандардан алып салуу" : "Менторду сактоо");
     const save = button(favoriteLabel(), async () => {
+      if (pendingFavorites.has(person.id)) return;
+      pendingFavorites.add(person.id);
       save.disabled = true;
       try {
+        await favoritesReady;
         const { saved } = await api("favorites", { mentor: person.id, saved: !favorites.has(person.id) });
         if (saved) favorites.add(person.id);
         else favorites.delete(person.id);
-        save.textContent = favoriteLabel();
       } catch (error) {
         status.textContent = error.message;
-      } finally { save.disabled = false; }
+        if (location.hash === "#favorites") $("catalog-status").textContent = error.message;
+      } finally {
+        pendingFavorites.delete(person.id);
+        save.disabled = false;
+        save.textContent = favoriteLabel();
+        if (location.hash === "#favorites") renderCatalog();
+        else if (location.hash === mentorUrl(person) && !save.isConnected) route({ scroll: false });
+      }
     }, "secondary");
-    actions.append(save);
+    save.disabled = pendingFavorites.has(person.id);
+    actions.prepend(save);
     if (person.id.length === 36) api("views", { mentor: person.id }).catch(() => {});
   }
   actions.append(button(t("Шилтемени көчүрүү"), async () => {
@@ -376,20 +464,68 @@ function renderProfile(person, preview, version) {
     const reviews = person.id === "aida" ? [
       { name: t("Үлгү пикир"), body: t("Портфолиомду жакшыртууга жардам берди.") },
     ] : [];
-    extra.append(bookingPanel(person, [], true), reviewsPanel(reviews));
+    booking.append(bookingPanel(person, [], true));
+    extra.append(reviewsPanel(reviews));
   } else if (person.id?.length === 36) {
     const calendar = bookingPanel(person, [], false, (person.times || person.weekly) ? "Жүктөлүүдө…" : "");
-    extra.append(calendar);
+    booking.append(calendar);
     api("mentors/" + person.id).then(({ taken, reviews }) => {
       if (version !== routeVersion) return;
       calendar.replaceWith(bookingPanel(person, taken, false));
       extra.append(reviewsPanel(reviews));
+      if (resumeBooking) openProfileCalendar();
     }).catch((error) => {
-      if (version === routeVersion) calendar.replaceWith(bookingPanel(person, [], false, error.message));
+      if (version !== routeVersion) return;
+      const unavailable = bookingPanel(person, [], false, error.message);
+      if (error.status === 401) {
+        unavailable.append(bookingSignIn(person, "Кирүү"));
+        booking.querySelector(".plan-actions").replaceChildren(bookingSignIn(person, "Жолугушууга жазылуу"));
+      }
+      calendar.replaceWith(unavailable);
     });
   } else {
-    extra.append(bookingPanel(person, [], false, "Бул профиль үчүн сайттан жазылуу жеткиликтүү эмес."));
+    booking.append(bookingPanel(person, [], false, "Бул профиль үчүн сайттан жазылуу жеткиликтүү эмес."));
   }
+}
+
+const pendingBookingReads = new Map();
+
+function readBookingPage(path) {
+  if (pendingBookingReads.has(path)) return pendingBookingReads.get(path);
+  const request = api(path, undefined, { cache: "no-store", signal: AbortSignal.timeout(5000) })
+    .catch((error) => {
+      if (error.status && error.status < 500) throw error;
+      return api(path, undefined, { cache: "no-store", signal: AbortSignal.timeout(8000) });
+    })
+    .finally(() => {
+      if (pendingBookingReads.get(path) === request) pendingBookingReads.delete(path);
+    });
+  pendingBookingReads.set(path, request);
+  return request;
+}
+
+function bookingNoticeNames(entries, bookings) {
+  const namesByTime = new Map();
+  function remember(slot, name) {
+    if (!slot || !name || name === "null") return;
+    const time = Date.parse(slot);
+    if (!namesByTime.has(time)) namesByTime.set(time, new Set());
+    namesByTime.get(time).add(name);
+  }
+  function uniqueName(slot) {
+    const names = namesByTime.get(Date.parse(slot));
+    return names?.size === 1 ? names.values().next().value : "";
+  }
+  for (const { slot, mentor } of bookings) remember(slot, mentor);
+  for (const { slot, previous_slot, mentor } of entries) {
+    remember(slot, mentor);
+    remember(previous_slot, mentor);
+  }
+  // Booking events arrive newest first. Follow each move back to its old time.
+  for (const { kind, slot, previous_slot, mentor } of entries) {
+    if (kind === "moved") remember(previous_slot, mentor && mentor !== "null" ? mentor : uniqueName(slot));
+  }
+  return entries.map(({ slot, mentor }) => mentor && mentor !== "null" ? mentor : uniqueName(slot));
 }
 
 async function renderBookings(version) {
@@ -399,25 +535,39 @@ async function renderBookings(version) {
   status.textContent = t("Жүктөлүүдө…");
   const notices = $("notification-list");
   notices.textContent = t("Жүктөлүүдө…");
-  api("notifications").then((entries) => {
+  if (recentBooking) {
+    const pending = element("article", "", "panel");
+    pending.append(element("h2", recentBooking.mentor),
+      element("p", dateTime().format(new Date(recentBooking.slot)) + " · " + t("Бишкек убактысы"), "role"));
+    list.append(pending);
+    status.textContent = t("Жолугушуу катталды.");
+    notices.textContent = t("Жолугушуу катталды.") + " " + recentBooking.mentor;
+  }
+  const bookingRequest = readBookingPage("bookings");
+  Promise.all([readBookingPage("notifications"), bookingRequest.catch(() => [])]).then(([entries, bookings]) => {
     if (version !== routeVersion) return;
     notices.textContent = entries.length ? "" : t("Азырынча билдирүү жок.");
     if (!entries.length) return;
     const labels = { created: "Жолугушуу катталды.", moved: "Жолугушуу жылдырылды.",
       cancelled: "Жолугушуу жокко чыгарылды.", reminder: "Жолугушууга 24 сааттан аз калды." };
     const items = element("ul", "", "notice-list");
-    for (const { kind, mentor, slot, previous_slot } of entries) {
+    const names = bookingNoticeNames(entries, bookings);
+    for (const [index, { kind, slot, previous_slot }] of entries.entries()) {
+      const mentorName = names[index];
       const previous = previous_slot ? " → " + dateTime().format(new Date(slot)) : "";
-      items.append(element("li", t(labels[kind]) + " " + mentor + " · " +
+      items.append(element("li", t(labels[kind]) + (mentorName ? " " + mentorName : "") + " · " +
         dateTime().format(new Date(previous_slot || slot)) + previous));
     }
     notices.append(items);
   }).catch((error) => { if (version === routeVersion) notices.textContent = error.message; });
   try {
-    const bookings = await api("bookings");
+    const bookings = await bookingRequest;
     if (version !== routeVersion) return;
+    if (recentBooking && bookings.some(({ id }) => id === recentBooking.id)) recentBooking = null;
+    if (!recentBooking) list.replaceChildren();
     status.textContent = bookings.length ? "" : t("Азырынча жолугушуу жок.");
     for (const booking of bookings) {
+      if (booking.id === recentBooking?.id) continue;
       const panel = element("article", "", "panel");
       panel.append(element("h2", booking.own ? booking.mentor : booking.name),
         element("p", dateTime().format(new Date(booking.slot)) + " · " + t("Бишкек убактысы"), "role"));
@@ -435,6 +585,7 @@ async function renderBookings(version) {
           cancel.disabled = true;
           try {
             await api("bookings/cancel", { id: booking.id });
+            pendingBookingReads.clear();
             if (version === routeVersion) renderBookings(version);
           } catch (error) {
             feedback.textContent = error.message;
@@ -492,9 +643,20 @@ async function renderBookings(version) {
 function route({ scroll = true } = {}) {
   const version = ++routeVersion;
   const hash = location.hash.slice(1);
+  const resumeBooking = /^mentor=[a-f0-9-]{36}&booking=1$/.test(hash);
   let page = "catalog";
   let person;
-  if (hash === "edit") {
+  if (!hash || hash === "home") {
+    page = "home";
+  } else if (hash === "login") {
+    page = "login";
+  } else if (hash === "mentor-home") {
+    page = "mentor-home";
+    const own = catalog.find((item) => item.mine);
+    const profileLink = $("mentor-home-profile");
+    profileLink.hidden = !own;
+    if (own) profileLink.href = mentorUrl(own);
+  } else if (hash === "edit") {
     page = "editor";
     const own = catalog.find((item) => item.mine);
     const manage = $("manage-profile");
@@ -517,7 +679,7 @@ function route({ scroll = true } = {}) {
   } else if (hash === "preview") {
     person = draft;
   } else if (hash.startsWith("mentor=")) {
-    const id = hash.slice(7);
+    const id = hash.slice(7, resumeBooking ? -10 : undefined);
     person = [...catalog, ...localizedSamples()].find((item) => item.id === id);
     if (id === "mine") person = catalog.find((item) => item.mine) || legacy;
   } else if (hash.startsWith("profile=") && hash.length <= 30000) {
@@ -525,14 +687,15 @@ function route({ scroll = true } = {}) {
   }
   if (person) {
     page = "profile";
-    renderProfile(person, hash === "preview", version);
+    renderProfile(person, hash === "preview", version, resumeBooking);
   }
   const unavailableProfile = catalogReady && !person && hash.startsWith("mentor=");
   $("profile-link-status").hidden = !unavailableProfile;
   if (unavailableProfile) $("profile-link-status").textContent = t("Бул профиль жеткиликтүү эмес.");
-  for (const id of ["catalog", "editor", "profile", "bookings"]) $(id).hidden = id !== page;
+  for (const id of ["home", "login", "mentor-home", "catalog", "editor", "profile", "bookings"]) $(id).hidden = id !== page;
   if (page === "catalog") renderCatalog();
-  $("hero").hidden = hash === "favorites";
+  $("search").hidden = hash === "favorites";
+  $("catalog-hero").hidden = hash === "favorites";
   document.title = person ? person.name + " · " + t("МенторПортал") : t("МенторПортал");
   if (scroll) window.scrollTo(0, 0);
 }
@@ -543,6 +706,10 @@ $("search").addEventListener("submit", (event) => {
 });
 $("query").addEventListener("input", renderCatalog);
 $("filters").addEventListener("change", renderCatalog);
+$("editor-nav").addEventListener("click", (event) => {
+  const target = event.target.closest("button[data-field]");
+  if (target) $("resume").elements[target.dataset.field].focus();
+});
 $("resume").elements.weeklyEnabled.addEventListener("change", (event) => {
   $("week-fields").hidden = !event.target.checked;
   $("daily-times").hidden = event.target.checked;
@@ -652,7 +819,7 @@ languagePicker.addEventListener("change", () => {
   }
 });
 route();
-api("favorites").then((ids) => {
+const favoritesReady = api("favorites").then((ids) => {
   favorites = new Set(ids);
   if (location.hash === "#favorites" || location.hash.startsWith("#mentor=")) route({ scroll: false });
 }).catch((error) => {

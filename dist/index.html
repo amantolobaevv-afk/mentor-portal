@@ -10,11 +10,13 @@
 </head>
 <body>
   <header class="top"><nav class="wrap nav" aria-label="Негизги меню">
-    <a class="brand" href="#catalog">МенторПортал</a>
-    <a class="nav-link" href="#catalog">Менторлор</a>
-    <a class="nav-link bookings-link" href="#bookings">Жолугушуулар</a>
-    <a class="nav-link" href="#favorites">Сакталган менторлор</a>
-    <a class="button" href="#edit">Профиль түзүү</a>
+    <a class="brand" href="#home">МенторПортал</a>
+    <div class="nav-links">
+      <a class="nav-link" href="#catalog">Менторлор</a>
+      <a class="nav-link bookings-link" href="#bookings">Жолугушуулар</a>
+      <a class="nav-link" href="#favorites">Сакталган менторлор</a>
+    </div>
+    <a class="button" href="#login">Кирүү</a>
     <label class="locale-picker"><span class="sr">Интерфейс тили</span>
       <select id="site-language">
         <option value="ky" lang="ky">Кыргызча</option>
@@ -24,27 +26,65 @@
     </label>
   </nav></header>
   <main class="wrap" id="main">
-    <section id="catalog">
-      <div class="hero" id="hero">
+    <section id="home">
+      <div class="hero">
         <img class="hero-photo" src="hero-mentor.jpg" alt="" fetchpriority="high">
         <div class="hero-copy">
-          <h1>Менторду табыңыз</h1>
+          <h1>Өзүңүзгө ылайык ментор табыңыз.</h1>
+          <p>Багыт тандап, тажрыйбалуу адис менен жолугуңуз.</p>
+          <a class="button home-catalog" href="#catalog">Каталогду көрүү</a>
+        </div>
+      </div>
+    </section>
+    <section id="login" class="inner" hidden>
+      <h1>Кирүү жолун тандаңыз</h1>
+      <div class="entry-cards">
+        <article class="panel">
+          <h2>Ментор</h2>
+          <p>Резюмеңизди жарыялаңыз, бош убакыттарыңызды жана жолугушууларыңызды башкарыңыз.</p>
+          <a class="button" href="/enter/mentor" target="_top">Ментор катары кирүү</a>
+        </article>
+        <article class="panel">
+          <h2>Ментор издегендер</h2>
+          <p>Менторлорду издеңиз, профилдерди сактаңыз жана жолугушууга жазылыңыз.</p>
+          <a class="button" href="/enter/seeker" target="_top">Ментор издөө үчүн кирүү</a>
+        </article>
+      </div>
+    </section>
+    <section id="mentor-home" class="inner" hidden>
+      <h1>Ментордун кабинети</h1>
+      <div class="panel">
+        <div class="actions">
+          <a class="button" href="#edit">Резюмени толтуруу же оңдоо</a>
+          <a class="button secondary" id="mentor-home-profile" href="#mentor=mine" hidden>Менин профилим</a>
+          <a class="button secondary" href="#bookings">Жолугушуулар</a>
+        </div>
+      </div>
+    </section>
+    <section id="catalog" hidden>
+      <div class="hero catalog-hero" id="catalog-hero" hidden>
+        <img class="hero-photo" src="hero-mentor.jpg" alt="">
+        <div class="hero-copy">
+          <h1>Өзүңүзгө ылайык ментор табыңыз.</h1>
+          <p>Багыт тандап, тажрыйбалуу адис менен жолугуңуз.</p>
+        </div>
+      </div>
+      <div class="directory">
           <form id="search" role="search" class="search">
             <label for="query" class="sr">Адистик же аты-жөнү</label>
             <input id="query" type="search" placeholder="Адистик боюнча издөө">
             <button>Издөө</button>
           </form>
-        </div>
-      </div>
-      <div class="directory">
+        <div class="directory-toolbar">
         <h2 id="directory-title">Менторлор</h2>
-        <p id="profile-link-status" role="status" hidden></p>
         <div class="filters" id="filters">
           <label><select id="specialty" aria-label="Адистик"><option value="">Адистик</option></select></label>
           <label><select id="language" aria-label="Тил"><option value="">Тил</option><option value="ky">Кыргызча</option><option value="ru">Орусча</option><option value="en">Англисче</option></select></label>
           <label><select id="format" aria-label="Формат"><option value="">Формат</option><option value="online">Онлайн</option><option value="offline">Офлайн</option></select></label>
           <label><select id="price" aria-label="Баасы"><option value="">Баасы</option><option value="free">Акысыз</option><option value="paid">Акы төлөнөт</option></select></label>
         </div>
+        </div>
+        <p id="profile-link-status" role="status" hidden></p>
         <div id="cards" class="cards"></div>
         <p id="empty" role="status" hidden>Издөөңүзгө ылайыктуу ментор табылган жок.</p>
         <p id="catalog-status" role="status"></p>
@@ -52,14 +92,22 @@
     </section>
     <section id="editor" class="inner" hidden>
       <a href="#catalog" class="back">Менторлорго кайтуу</a>
-      <h1>Ментордун резюмеси</h1>
+      <h1>Портфолиону толтуруу</h1>
       <a id="manage-profile" class="back" hidden>Менин профилим</a>
+      <div class="editor-layout">
+      <nav class="panel editor-nav" id="editor-nav" aria-label="Портфолио">
+        <button class="secondary" type="button" data-field="name">Негизги маалымат</button>
+        <button class="secondary" type="button" data-field="project1">Портфолио</button>
+        <button class="secondary" type="button" data-field="email">Байланыш</button>
+        <button class="secondary" type="button" data-field="weeklyEnabled">Жеткиликтүү убакыт</button>
+      </nav>
       <form id="resume" class="panel fields" novalidate>
+        <h2 class="full">Негизги маалымат</h2>
         <label>Аты-жөнү<input name="name" required maxlength="80" autocomplete="name"></label>
         <label>Адистиги<input name="role" required maxlength="80" placeholder="Мисалы, UX/UI дизайн"></label>
         <label>Тажрыйба, жыл<input name="years" type="number" min="0" max="80" step="1" required></label>
         <label>Байланыш үчүн электрондук почта<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-        <label class="full">Өзүңүз жөнүндө<textarea name="bio" required maxlength="800" rows="4" placeholder="Кимге жана кандай жардам бере аласыз?"></textarea></label>
+        <label class="full">Кимге жана кандай жардам бересиз?<textarea name="bio" required maxlength="800" rows="4" placeholder="Кимге жана кандай жардам бере аласыз?"></textarea></label>
         <label class="full">Иш тажрыйбасы жана жетишкендиктери<textarea name="experience" maxlength="1200" rows="4"></textarea></label>
         <label class="full">Сүрөттүн HTTPS шилтемеси<input name="photo" type="url" pattern="https://.*" maxlength="500" placeholder="https://"></label>
         <fieldset class="full"><legend>Сүйлөшүү тили</legend><div class="checks">
@@ -98,9 +146,12 @@
         <div class="full"><button>Алдын ала көрүү</button></div>
         <p class="full" id="resume-status" role="status"></p>
       </form>
+      </div>
     </section>
     <section id="profile" class="inner" hidden>
       <a href="#catalog" class="back">Менторлорго кайтуу</a>
+      <div class="profile-layout">
+      <div class="profile-primary">
       <div class="profile-overview">
         <article id="profile-content"></article>
         <div id="profile-actions" class="actions"></div>
@@ -108,6 +159,9 @@
         <input id="share-url" readonly aria-label="Бөлүшүү шилтемеси" hidden>
       </div>
       <div id="profile-extra" class="profile-extra"></div>
+      </div>
+      <div id="profile-booking" class="profile-booking"></div>
+      </div>
     </section>
     <section id="bookings" class="inner" hidden>
       <a href="#catalog" class="back">Менторлорго кайтуу</a>
