@@ -13,7 +13,6 @@
     <a class="brand" href="#home">МенторПортал</a>
     <div class="nav-links">
       <a class="nav-link" href="#catalog">Менторлор</a>
-      <a class="nav-link bookings-link" href="#bookings">Жолугушуулар</a>
       <a class="nav-link" href="#favorites">Сакталган менторлор</a>
     </div>
     <a class="button" href="#login">Кирүү</a>
@@ -41,12 +40,12 @@
       <div class="entry-cards">
         <article class="panel">
           <h2>Ментор</h2>
-          <p>Резюмеңизди жарыялаңыз, бош убакыттарыңызды жана жолугушууларыңызды башкарыңыз.</p>
+          <p>Резюмеңизди жарыялап, байланыш маалыматыңызды кошуңуз.</p>
           <a class="button" href="/enter/mentor" target="_top">Ментор катары кирүү</a>
         </article>
         <article class="panel">
           <h2>Ментор издегендер</h2>
-          <p>Менторлорду издеңиз, профилдерди сактаңыз жана жолугушууга жазылыңыз.</p>
+          <p>Менторлорду издеңиз, профилдерди сактаңыз жана Telegram же WhatsApp аркылуу байланышыңыз.</p>
           <a class="button" href="/enter/seeker" target="_top">Ментор издөө үчүн кирүү</a>
         </article>
       </div>
@@ -57,7 +56,6 @@
         <div class="actions">
           <a class="button" href="#edit">Резюмени толтуруу же оңдоо</a>
           <a class="button secondary" id="mentor-home-profile" href="#mentor=mine" hidden>Менин профилим</a>
-          <a class="button secondary" href="#bookings">Жолугушуулар</a>
         </div>
       </div>
     </section>
@@ -99,7 +97,6 @@
         <button class="secondary" type="button" data-field="name">Негизги маалымат</button>
         <button class="secondary" type="button" data-field="project1">Портфолио</button>
         <button class="secondary" type="button" data-field="email">Байланыш</button>
-        <button class="secondary" type="button" data-field="weeklyEnabled">Жеткиликтүү убакыт</button>
       </nav>
       <form id="resume" class="panel fields" novalidate>
         <h2 class="full">Негизги маалымат</h2>
@@ -130,19 +127,6 @@
         <label class="full">Долбоордун сүрөтүнүн HTTPS шилтемеси<input name="projectPhoto2" maxlength="500"></label>
         <label class="full">Долбоордун сүрөтүн жүктөө<input name="file2" type="file" accept="image/jpeg,image/png,image/webp"></label>
         <label class="full">Долбоордогу ролуңуз жана жыйынтык<textarea name="projectSummary2" rows="2" maxlength="400"></textarea></label>
-        <label class="full" id="daily-times">Күн сайын жеткиликтүү убакыттар (Бишкек убактысы)<input name="times" maxlength="32" placeholder="14:00, 15:30"><small>Жолугушууга жазылууну ачуу үчүн убакыттарды үтүр менен бөлүп жазыңыз.</small></label>
-        <fieldset class="full"><legend>Жумалык график</legend>
-          <label><input type="checkbox" name="weeklyEnabled"> Ар бир күнгө өзүнчө график</label>
-          <div id="week-fields" class="week-fields" hidden>
-            <label>Дүйшөмбү<input name="day0" maxlength="32" placeholder="14:00, 15:30"></label>
-            <label>Шейшемби<input name="day1" maxlength="32"></label>
-            <label>Шаршемби<input name="day2" maxlength="32"></label>
-            <label>Бейшемби<input name="day3" maxlength="32"></label>
-            <label>Жума<input name="day4" maxlength="32"></label>
-            <label>Ишемби<input name="day5" maxlength="32"></label>
-            <label>Жекшемби<input name="day6" maxlength="32"></label>
-          </div>
-        </fieldset>
         <div class="full"><button>Алдын ала көрүү</button></div>
         <p class="full" id="resume-status" role="status"></p>
       </form>
@@ -160,15 +144,8 @@
       </div>
       <div id="profile-extra" class="profile-extra"></div>
       </div>
-      <div id="profile-booking" class="profile-booking"></div>
+      <div id="profile-plans" class="profile-plans"></div>
       </div>
-    </section>
-    <section id="bookings" class="inner" hidden>
-      <a href="#catalog" class="back">Менторлорго кайтуу</a>
-      <h1>Жолугушуулар</h1>
-      <section class="panel"><h2>Билдирүүлөр</h2><div id="notification-list" aria-live="polite"></div></section>
-      <div id="booking-list" class="booking-list"></div>
-      <p id="bookings-status" role="status"></p>
     </section>
   </main>
   <footer class="wrap">МенторПортал</footer>

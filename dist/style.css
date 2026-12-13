@@ -110,7 +110,7 @@ select {
 .profile-head > div { min-width: 0; }
 .profile-head .portrait { flex: 0 0 auto; width: clamp(72px, 12vw, 112px); aspect-ratio: 1; border-radius: 12px; }
 .profile-head h1 { font-size: clamp(1.5rem, 3vw, 2rem); margin: 0 0 .4rem; overflow-wrap: anywhere; }
-#profile-content h2, .profile-extra h2, .profile-booking h2, .booking-list h2 { font-size: clamp(1.25rem, 2.45vw, 1.625rem); margin-bottom: .65rem; }
+#profile-content h2, .profile-extra h2, .profile-plans h2, .booking-list h2 { font-size: clamp(1.25rem, 2.45vw, 1.625rem); margin-bottom: .65rem; }
 .profile-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .secondary { color: var(--blue-dark); background: white; border-color: #bdccee; }
@@ -216,17 +216,17 @@ h3 { font-size: clamp(1.075rem, 1.6vw, 1.25rem); }
 .profile-layout { grid-template-columns: minmax(0, 1fr) minmax(292px, 320px); }
 .profile-layout :is(.panel, .profile-overview) { padding: clamp(14px, 2vw, 20px); }
 .profile-primary, .fields > * { min-width: 0; }
-.profile-layout:has(.profile-booking:empty) { grid-template-columns: minmax(0, 1fr); }
-.profile-booking { display: grid; min-width: 0; gap: 16px; }
-.profile-booking:empty { display: none; }
-.profile-booking .calendar-days { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
+.profile-layout:has(.profile-plans:empty) { grid-template-columns: minmax(0, 1fr); }
+.profile-plans { display: grid; min-width: 0; gap: 16px; }
+.profile-plans:empty { display: none; }
+.profile-plans .calendar-days { grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); }
 .profile-overview, .portfolio-panel { background: white; }
 .mint { background: var(--surface); }
 .pricing-panel .role, .pricing-panel .plan-detail { color: var(--blue-soft); }
 .pricing-panel .plan-options button[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue-dark); }
 .pricing-panel .plan-options .secondary:hover { background: var(--blue-dark); color: white; }
 .pricing-panel { font-size: .875rem; line-height: 1.45; }
-.profile-booking .pricing-panel h2 { font-size: 1.1875rem; }
+.profile-plans .pricing-panel h2 { font-size: 1.1875rem; }
 .pricing-panel .mentoring-help h3,
 .pricing-panel button, .pricing-panel .plan-actions .button { font-size: .875rem; }
 .pricing-panel .plan-actions .button { flex: 1; background: var(--blue-soft); color: var(--blue-dark); }

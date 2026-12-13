@@ -300,10 +300,15 @@ export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     const bookingMentor = path.match(/^\/enter\/booking\/([a-f0-9-]{36})$/)?.[1];
-    if (bookingMentor || path === "/enter/mentor" || path === "/enter/seeker") {
+    if (bookingMentor && request.method === "GET") {
+      return new Response(null, { status: 302, headers: { ...noCache, Location: "/#mentor=" + bookingMentor } });
+    }
+    if (request.method === "POST" && (path === "/api/bookings" || path === "/api/bookings/move")) {
+      return fail("Баракча табылган жок.", 404);
+    }
+    if (path === "/enter/mentor" || path === "/enter/seeker") {
       if (request.method !== "GET") return new Response(null, { status: 405, headers: { Allow: "GET" } });
-      const destination = bookingMentor ? "/#mentor=" + bookingMentor + "&booking=1"
-        : path === "/enter/mentor" ? "/#mentor-home" : "/#catalog";
+      const destination = path === "/enter/mentor" ? "/#mentor-home" : "/#catalog";
       const location = request.headers.get("oai-authenticated-user-id")
         ? destination
         : "/signin-with-chatgpt?return_to=" + encodeURIComponent(path);
