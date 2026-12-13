@@ -3,6 +3,54 @@ const json = (value, status = 200) => Response.json(value, { status, headers: no
 const fail = (message, status) => json({ message }, status);
 const uuid = /^[a-f0-9-]{36}$/;
 const MAX_IMAGE = 3 * 1024 * 1024;
+const htmlPolicy = "default-src 'self'; img-src 'self' https:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+
+async function readLimited(request, limit) {
+  if (Number(request.headers.get("content-length")) > limit) return null;
+  const chunks = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  if (reader) {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > limit) {
+          await reader.cancel();
+          return null;
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    result.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return result;
+}
+
+async function rateLimit(db, user, action, limit) {
+  const now = Date.now();
+  const hour = Math.floor(now / 3600000);
+  const row = await db.prepare(`
+    INSERT INTO request_limits (owner, action, hour, count) VALUES (?, ?, ?, 1)
+    ON CONFLICT(owner, action) DO UPDATE SET hour=excluded.hour,
+      count=CASE WHEN request_limits.hour=excluded.hour THEN request_limits.count+1 ELSE 1 END
+    WHERE request_limits.hour < excluded.hour OR
+      (request_limits.hour=excluded.hour AND request_limits.count < ?)
+    RETURNING count
+  `).bind(user, action, hour, limit).first();
+  if (row) return null;
+  return Response.json({ message: "Өтө көп сурам жөнөтүлдү. Кийинчерээк кайра аракет кылыңыз." }, {
+    status: 429, headers: { ...noCache, "Retry-After": String(Math.ceil(((hour + 1) * 3600000 - now) / 1000)) },
+  });
+}
 
 function bookingSlot(date, time, now) {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
@@ -96,11 +144,11 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
   if (request.headers.get("origin") !== new URL(request.url).origin) return fail("Сурам кабыл алынган жок.", 403);
   if (path === "/api/images") {
     const type = request.headers.get("content-type");
-    const length = Number(request.headers.get("content-length"));
-    if (length > MAX_IMAGE) return fail("Сүрөт 3 МБдан ашпашы керек.", 413);
     if (!["image/jpeg", "image/png", "image/webp"].includes(type)) return fail("JPG, PNG же WebP сүрөтүн тандаңыз.", 415);
-    const bytes = new Uint8Array(await request.arrayBuffer());
-    if (bytes.length > MAX_IMAGE) return fail("Сүрөт 3 МБдан ашпашы керек.", 413);
+    const limited = await rateLimit(db, user, "image", 12);
+    if (limited) return limited;
+    const bytes = await readLimited(request, MAX_IMAGE);
+    if (!bytes) return fail("Сүрөт 3 МБдан ашпашы керек.", 413);
     const png = [137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte);
     const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
     const webp = new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" &&
@@ -111,11 +159,10 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
     return json({ path: "/api/images/" + id }, 201);
   }
   if (request.headers.get("content-type")?.split(";")[0].trim() !== "application/json") return fail("Маалымат форматы туура эмес.", 415);
-  if (Number(request.headers.get("content-length")) > 12000) return fail("Маалымат өтө чоң.", 413);
-  const raw = await request.text();
-  if (raw.length > 12000) return fail("Маалымат өтө чоң.", 413);
+  const raw = await readLimited(request, 12000);
+  if (!raw) return fail("Маалымат өтө чоң.", 413);
   let body;
-  try { body = JSON.parse(raw); } catch { return fail("Маалымат туура эмес.", 400); }
+  try { body = JSON.parse(new TextDecoder().decode(raw)); } catch { return fail("Маалымат туура эмес.", 400); }
   if (!body || typeof body !== "object") return fail("Маалымат туура эмес.", 400);
 
   if (path === "/api/favorites") {
@@ -184,6 +231,8 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
     return record ? json({ ok: true }) : fail("Бул жолугушууну жокко чыгара албайсыз.", 409);
   }
   if (path === "/api/bookings") {
+    const limited = await rateLimit(db, user, "booking", 15);
+    if (limited) return limited;
     const { mentor, date, time } = body;
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim() : "";
@@ -213,6 +262,8 @@ async function api(request, { DB: db, BUCKET: bucket }, path) {
     return json({ id, slot }, 201);
   }
   if (path === "/api/bookings/move") {
+    const limited = await rateLimit(db, user, "booking", 15);
+    if (limited) return limited;
     if (typeof body.id !== "string" || !uuid.test(body.id)) return fail("Маалымат туура эмес.", 400);
     const now = Date.now();
     const slot = bookingSlot(body.date, body.time, now);
@@ -285,7 +336,14 @@ export default {
     const asset = assets[path === "/" ? "/index.html" : path];
     if (!asset) return new Response("Баракча табылган жок.", { status: 404 });
     return new Response(Uint8Array.from(atob(asset[1]), (char) => char.charCodeAt(0)), {
-      headers: { "Content-Type": asset[0], ...noCache },
+      headers: {
+        "Content-Type": asset[0], ...noCache,
+        ...(asset[0].startsWith("text/html") ? {
+          "Content-Security-Policy": htmlPolicy,
+          "X-Frame-Options": "DENY",
+          "Referrer-Policy": "strict-origin-when-cross-origin",
+        } : {}),
+      },
     });
   },
 };
